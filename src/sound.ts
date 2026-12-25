@@ -14,7 +14,8 @@ export function wakeSound() {
 
 /** Speaks, and resolves when finished. Also resolves on a timer, because iPad speech sometimes never reports its end. */
 export function say(text: string): Promise<void> {
-  speechSynthesis.cancel();
+  // Cancelling with nothing to cancel can make Safari drop the words that follow.
+  if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
   return new Promise((resolve) => {
     setTimeout(resolve, 700 + text.length * (muted ? 45 : 85));
     if (muted) return;
@@ -30,6 +31,8 @@ export const stopTalking = () => speechSynthesis.cancel();
 
 function notes(pitches: number[], volume: number) {
   if (muted || !audio) return;
+  // iPadOS suspends sound when the app goes to the background.
+  void audio.resume();
   pitches.forEach((pitch, i) => {
     const start = audio!.currentTime + i * 0.1;
     const tone = audio!.createOscillator();

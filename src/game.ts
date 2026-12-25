@@ -1,6 +1,6 @@
 import {
   bounds, drawArrows, drawClouds, drawDot, drawLetter, drawLines, drawNumbered, drawPath, drawRocket, drawStart,
-  inLetterUnits, prepare, viewFor, type View,
+  inLetterUnits, prepare, sizeCanvas, viewFor, type View,
 } from './draw';
 import { pathLength, type Point } from './geometry';
 import { watchPen } from './ink';
@@ -54,15 +54,33 @@ export class Game {
     this.stopped.catch(() => {});
     const toLetter = (p: Point) => ({ x: (p.x - this.view.x) / this.view.scale, y: (p.y - this.view.y) / this.view.scale });
     let pencilSeen = false;
+    // A stroke that starts just before the board is ready is kept, and handed over once it is.
+    let early: Point[] = [];
+    const handOver = () => {
+      if (!this.pen || !early.length) return;
+      const [first, ...rest] = early;
+      early = [];
+      this.pen.down(first);
+      for (const p of rest) this.pen?.move(p);
+    };
     watchPen(
       board.canvas,
       {
         down: (p) => {
           pencilSeen = true;
-          this.pen?.down(toLetter(p));
+          early = [toLetter(p)];
+          handOver();
         },
-        move: (p) => this.pen?.move(toLetter(p)),
-        up: (cancelled) => this.pen?.up(cancelled),
+        move: (p) => {
+          handOver();
+          if (early.length) early.push(toLetter(p));
+          else this.pen?.move(toLetter(p));
+        },
+        up: (cancelled) => {
+          handOver();
+          early = [];
+          this.pen?.up(cancelled);
+        },
         finger: () => {
           if (!pencilSeen) board.caption.textContent = 'Use your Pencil! (Grown-ups can switch on finger writing.)';
         },
@@ -71,8 +89,10 @@ export class Game {
     );
     const loop = (now: number) => {
       const { ctx, width, height } = prepare(board.canvas);
-      this.view = viewFor(this.letter, width, height);
-      this.paint(ctx, this.view, { width, height }, now);
+      if (width && height) {
+        this.view = viewFor(this.letter, width, height);
+        this.paint(ctx, this.view, { width, height }, now);
+      }
       this.frame = requestAnimationFrame(loop);
     };
     this.frame = requestAnimationFrame(loop);
@@ -158,9 +178,7 @@ export class Game {
     const fog = document.createElement('canvas');
     await this.trace('The window is foggy! Wipe along the letter.', true, (ctx, view, { width, height }, _, tracer) => {
       paintSpace(ctx, width, height);
-      fog.width = width;
-      fog.height = height;
-      const steam = fog.getContext('2d')!;
+      const steam = sizeCanvas(fog, width, height);
       steam.fillStyle = 'rgba(214, 226, 240, 0.93)';
       steam.fillRect(0, 0, width, height);
       drawLines(steam, view, width);
@@ -169,7 +187,7 @@ export class Game {
         steam.globalCompositeOperation = 'destination-out';
         for (const done of tracedPaths(this.letter, tracer)) drawPath(steam, done, '#000', PATH_WIDTH + 5);
       });
-      ctx.drawImage(fog, 0, 0);
+      ctx.drawImage(fog, 0, 0, width, height);
     });
   }
 
@@ -235,7 +253,7 @@ export class Game {
           this.pen = null;
           resolve(event);
         };
-        this.pen = { down: (p) => report(tracer.down(p)), move: (p) => report(tracer.move(p)), up: () => report(tracer.up()) };
+        this.pen = { down: (p) => report(tracer.down(p)), move: (p) => report(tracer.move(p)), up: (cancelled) => report(tracer.up(cancelled)) };
       }),
     );
   }

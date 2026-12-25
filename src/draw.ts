@@ -23,9 +23,8 @@ export function viewFor(letter: Letter, width: number, height: number): View {
   return { scale, x: width / 2 - ((left + right) / 2) * scale, y: height / 2 - ((TOP + BOTTOM) / 2) * scale };
 }
 
-/** Sizes the canvas for sharp drawing and returns its context, working in CSS pixels. */
-export function prepare(canvas: HTMLCanvasElement): { ctx: CanvasRenderingContext2D; width: number; height: number } {
-  const { clientWidth: width, clientHeight: height } = canvas;
+/** Clears the canvas, sized for sharp drawing, and returns its context, working in CSS pixels. */
+export function sizeCanvas(canvas: HTMLCanvasElement, width: number, height: number): CanvasRenderingContext2D {
   const ratio = devicePixelRatio;
   if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
     canvas.width = Math.round(width * ratio);
@@ -34,7 +33,13 @@ export function prepare(canvas: HTMLCanvasElement): { ctx: CanvasRenderingContex
   const ctx = canvas.getContext('2d')!;
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.clearRect(0, 0, width, height);
-  return { ctx, width, height };
+  return ctx;
+}
+
+/** Gets an on-screen canvas ready to draw on. */
+export function prepare(canvas: HTMLCanvasElement) {
+  const { clientWidth: width, clientHeight: height } = canvas;
+  return { ctx: sizeCanvas(canvas, width, height), width, height };
 }
 
 /** Runs `paint` with letter units as the drawing coordinates. */

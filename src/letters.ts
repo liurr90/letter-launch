@@ -104,7 +104,7 @@ const STROKES: Record<string, [path: string, cue: string][]> = {
   Z: [['M0 0 L58 0 L0 100 L58 100', 'Across, slide down, across']],
 
   a: [['A 25 75 25 25 320 0 L50 50 L50 100', 'Curve back, around, up, and down']],
-  b: [['M0 0 L0 100 L0 75 A 25 75 25 25 180 540', 'Big line down, up, and around']],
+  b: [['M0 0 L0 100 L0 75 A 25 75 25 25 180 512', 'Big line down, up, and around']],
   c: [['A 25 75 25 25 320 45', 'Curve back, around, and stop']],
   d: [['A 25 75 25 25 320 0 L50 0 L50 100', 'Curve back, around, up high, and down']],
   e: [['M0 75 L50 75 A 25 75 25 25 0 -315', 'Across, curve back, around, and stop']],
@@ -130,7 +130,7 @@ const STROKES: Record<string, [path: string, cue: string][]> = {
   m: [['M0 50 L0 100 L0 66 A 17 66 17 16 180 360 L34 100 L34 66 A 51 66 17 16 180 360 L68 100', 'Down, up, over, down, up, over, down']],
   n: [['M0 50 L0 100 L0 70 A 20 70 20 20 180 360 L40 100', 'Down, up, over, and down']],
   o: [['A 25 75 25 25 270 -90', 'Curve back, all the way around, and close']],
-  p: [['M0 50 L0 150 L0 75 A 25 75 25 25 180 540', 'Down below the ground, up, and around']],
+  p: [['M0 50 L0 150 L0 75 A 25 75 25 25 180 512', 'Down below the ground, up, and around']],
   q: [['A 25 75 25 25 320 0 L50 50 L50 150', 'Curve back, around, up, and down below the ground']],
   r: [['M0 50 L0 100 L0 70 A 18 70 18 20 180 315', 'Down, up, and over']],
   s: [['A 20 62.5 17 12.5 330 90 A 20 87.5 20 12.5 270 510', 'Little curve back, turn, and curve the other way']],

@@ -15,6 +15,8 @@ export type Mistake = 'start' | 'direction' | 'order' | 'lift' | 'shape';
 // Raise these if good attempts are turned down; lower them if sloppy ones get through.
 const SHAPE_TOLERANCE = 6.5;
 const END_TOLERANCE = 21;
+/** Extra sideways room for wide or narrow letters, per unit of distance from the first strokes. */
+const WIDTH_SLACK = 0.2;
 const DOT_SIZE = 24;
 const TRACE_TOLERANCE = 15;
 
@@ -63,8 +65,12 @@ function sameShape(drawn: Point[], model: Point[]): boolean {
   return pathGap(x.map((value, i) => ({ x: value, y: y[i] })), m) <= SHAPE_TOLERANCE;
 }
 
-function samePlace(drawn: Point[], model: Point[], offset: number): boolean {
-  const near = (d: Point, m: Point) => dist({ x: d.x - offset, y: d.y }, m) <= END_TOLERANCE;
+/** `offset` was measured at `anchor`, so the child's own letter width shows more the further a point is from there. */
+function samePlace(drawn: Point[], model: Point[], offset: number, anchor = middle(model)): boolean {
+  const near = (d: Point, m: Point) => {
+    const sideways = Math.max(0, Math.abs(d.x - offset - m.x) - WIDTH_SLACK * Math.abs(m.x - anchor));
+    return Math.hypot(sideways, d.y - m.y) <= END_TOLERANCE;
+  };
   return near(drawn[0], model[0]) && near(drawn[drawn.length - 1], model[model.length - 1]);
 }
 
@@ -72,8 +78,11 @@ function samePlace(drawn: Point[], model: Point[], offset: number): boolean {
  * A closed loop like O has no fixed start, so turn it to begin where the child did, up to an eighth
  * of the way around from the top.
  */
-function turnLoop(model: Point[], start: Point): Point[] {
+function turnLoop(model: Point[], drawn: Point[]): Point[] {
   if (model.length === 1 || dist(model[0], model[model.length - 1]) > 1) return model;
+  // Part of a loop sits off to one side, which would throw off where it seems to start.
+  if (pathLength(drawn) < pathLength(model) * 0.75) return model;
+  const start = { x: drawn[0].x - offsetOf(drawn, model), y: drawn[0].y };
   const loop = model.slice(0, -1);
   const reach = Math.round(loop.length / 8);
   let best = 0;
@@ -89,10 +98,11 @@ function turnLoop(model: Point[], start: Point): Point[] {
  * whose position tells us where the child is writing.
  */
 export function judgeStroke(letter: Letter, done: Point[][], drawn: Point[]): Mistake | null {
-  const models = letter.strokes.map(({ points }) => turnLoop(points, { x: drawn[0].x - offsetOf(drawn, points), y: drawn[0].y }));
+  const models = letter.strokes.map(({ points }) => turnLoop(points, drawn));
   const model = models[done.length];
   const offset = (m: Point[]) => (done.length ? mean(done.map((d, i) => offsetOf(d, models[i]))) : offsetOf(drawn, m));
-  const matches = (d: Point[], m: Point[]) => sameShape(d, m) && samePlace(d, m, offset(m));
+  const anchor = done.length ? mean(done.map((_, i) => middle(models[i]))) : undefined;
+  const matches = (d: Point[], m: Point[]) => sameShape(d, m) && samePlace(d, m, offset(m), anchor);
   const backwards = [...drawn].reverse();
 
   if (matches(drawn, model)) return null;
@@ -131,7 +141,12 @@ export class Tracer {
       this.pen = p;
       return path.length === 1 ? this.next() : null;
     }
-    if (this.progress > 0) return null;
+    if (this.progress > 0) {
+      if (dist(p, path[0]) > TRACE_TOLERANCE) return 'shape';
+      this.progress = 0;
+      this.pen = p;
+      return null;
+    }
     if (dist(p, path[path.length - 1]) <= TRACE_TOLERANCE) return 'direction';
     return this.startsLaterStroke(p) ? 'order' : 'start';
   }
@@ -150,11 +165,13 @@ export class Tracer {
     return null;
   }
 
-  up(): 'done' | null {
+  up(cancelled = false): 'done' | null {
     if (!this.pen) return null;
     this.pen = null;
+    if (cancelled) return null;
     // Stopping just short of the end is good enough.
-    return this.progress >= this.path.length - 1 - TRACE_TOLERANCE / 2 ? this.next() : null;
+    const { length } = this.path;
+    return this.progress >= length - 1 - Math.min(TRACE_TOLERANCE / 2, length / 5) ? this.next() : null;
   }
 
   private step(p: Point): Mistake | 'done' | null {

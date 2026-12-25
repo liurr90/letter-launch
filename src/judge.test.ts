@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import type { Point } from './geometry';
+import { parseStroke, type Point } from './geometry';
 import { judgeStroke, Tracer, type Mistake } from './judge';
 import { LETTERS } from './letters';
 
@@ -78,6 +78,21 @@ describe('writing from memory', () => {
     expect(judge(startingAt(0.5))).not.toBeNull();
   });
 
+  test.each(['b', 'p'])('%s: the belly may close anywhere from the middle of the stem to the ground', (char) => {
+    const toGround = parseStroke(`M0 ${char === 'b' ? 0 : 50} L0 ${char === 'b' ? 100 : 150} L0 75 A 25 75 25 25 180 450 L0 100`);
+    const toMiddle = parseStroke(`M0 ${char === 'b' ? 0 : 50} L0 ${char === 'b' ? 100 : 150} L0 75 A 25 75 25 25 180 540`);
+    expect(write(char, [toGround])).toBeNull();
+    expect(write(char, [toMiddle])).toBeNull();
+  });
+
+  test.each(['H', 'K', 'M', 'N'])('%s: a much wider or narrower letter passes', (char) => {
+    for (const width of [0.7, 1.4]) expect(write(char, drawing(char).map(childlike(width, 1, 2, 0)))).toBeNull();
+  });
+
+  test('half a circle is a lift mistake', () => {
+    for (const char of ['O', 'o']) expect(write(char, [path(char).slice(0, Math.round(path(char).length / 2))])).toBe('lift');
+  });
+
   test('stopping early is a lift mistake', () => {
     expect(write('b', [path('l')])).toBe('lift');
     expect(write('d', [path('c')])).toBe('lift');
@@ -134,6 +149,35 @@ describe('tracing', () => {
     const points = path('b');
     expect(trace(tracer, points.slice(0, 60))).toEqual([]);
     expect(trace(tracer, points.slice(58))).toEqual(['done']);
+  });
+
+  test('after lifting part way, a stroke can be started again', () => {
+    const tracer = new Tracer(LETTERS.b);
+    trace(tracer, path('b').slice(0, 40));
+    expect(trace(tracer, path('b'))).toEqual(['done']);
+  });
+
+  test('coming back in the wrong place is reported and keeps the progress', () => {
+    const tracer = new Tracer(LETTERS.b);
+    trace(tracer, path('b').slice(0, 40));
+    const { progress } = tracer;
+    expect(tracer.down({ x: 90, y: 40 })).toBe('shape');
+    expect(tracer.progress).toBe(progress);
+  });
+
+  test('a stroke the system cancels near its end is not finished', () => {
+    const tracer = new Tracer(LETTERS.l);
+    const almost = path('l').slice(0, -3);
+    tracer.down(almost[0]);
+    for (const p of almost) tracer.move(p);
+    expect(tracer.up(true)).toBeNull();
+    expect(tracer.index).toBe(0);
+  });
+
+  test('half of a short crossbar is not enough', () => {
+    const tracer = new Tracer(LETTERS.t);
+    trace(tracer, path('t'));
+    expect(trace(tracer, path('t', 1).slice(0, 12))).toEqual([]);
   });
 
   test('starting nowhere near the letter is a start mistake', () => {

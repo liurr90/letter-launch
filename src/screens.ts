@@ -66,6 +66,7 @@ export function showMap() {
   };
   gate.onpointerdown = () => {
     gate.classList.add('holding');
+    clearTimeout(timer);
     timer = window.setTimeout(showGrownUps, HOLD_MS);
   };
   gate.onpointerup = gate.onpointerleave = gate.onpointercancel = () => {
