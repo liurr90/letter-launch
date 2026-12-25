@@ -64,6 +64,20 @@ describe('writing from memory', () => {
     expect(confused).toEqual([]);
   });
 
+  test.each(['O', 'Q', 'o'])('%s may start a little before or after the top, but not at the bottom', (char) => {
+    const loop = path(char).slice(0, -1);
+    const startingAt = (part: number) => {
+      const i = Math.round(((part + 1) % 1) * loop.length);
+      return [...loop.slice(i), ...loop.slice(0, i), loop[i]];
+    };
+    const judge = (drawn: Point[]) => judgeStroke(LETTERS[char], [], drawn);
+    for (const part of [-0.1, -0.05, 0.05, 0.1]) {
+      expect(judge(startingAt(part))).toBeNull();
+      expect(judge(reversed(startingAt(part)))).toBe('direction');
+    }
+    expect(judge(startingAt(0.5))).not.toBeNull();
+  });
+
   test('stopping early is a lift mistake', () => {
     expect(write('b', [path('l')])).toBe('lift');
     expect(write('d', [path('c')])).toBe('lift');

@@ -12,6 +12,7 @@ export interface Pen {
 /** Sends one stroke at a time from the canvas to `pen`, in CSS pixels from its top left corner. */
 export function watchPen(canvas: HTMLCanvasElement, pen: Pen, fingerAllowed: () => boolean) {
   let active: number | null = null;
+  let activeType = '';
 
   const at = (e: PointerEvent): Point => {
     const box = canvas.getBoundingClientRect();
@@ -19,10 +20,13 @@ export function watchPen(canvas: HTMLCanvasElement, pen: Pen, fingerAllowed: () 
   };
 
   canvas.addEventListener('pointerdown', (e) => {
-    if (active !== null) return;
+    // The Pencil takes over from a palm or finger that is already down.
+    if (active !== null && activeType === 'touch' && e.pointerType === 'pen') pen.up(true);
+    else if (active !== null) return;
     // A palm resting on the glass arrives as touch, so it is ignored unless fingers are allowed.
     if (e.pointerType === 'touch' && !fingerAllowed()) return pen.finger();
     active = e.pointerId;
+    activeType = e.pointerType;
     canvas.setPointerCapture(e.pointerId);
     pen.down(at(e));
   });

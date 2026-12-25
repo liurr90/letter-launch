@@ -2,7 +2,7 @@ import {
   bounds, drawArrows, drawClouds, drawDot, drawLetter, drawLines, drawNumbered, drawPath, drawRocket, drawStart,
   inLetterUnits, prepare, viewFor, type View,
 } from './draw';
-import type { Point } from './geometry';
+import { pathLength, type Point } from './geometry';
 import { watchPen } from './ink';
 import { judgeStroke, offsetOf, Tracer, type Mistake } from './judge';
 import { isCapital, LETTERS, type Letter } from './letters';
@@ -21,6 +21,9 @@ const HINTS: Record<Mistake, string> = {
 const MISSES_BEFORE_HELP = 2;
 /** ...and after this many it is traced instead, so nobody gets stuck. */
 const MISSES_BEFORE_TRACING = 5;
+
+/** Marks shorter than this are the pencil resting on the page, unless the letter has a dot. */
+const TAP_LENGTH = 6;
 
 const INK_WIDTH = 7;
 const PATH_WIDTH = 13;
@@ -298,10 +301,16 @@ export class Game {
     await this.animate(900, (t) => (cover = t));
     model = false;
     void this.tell(`Now write ${nameOf(letter.char)} all by yourself.`).catch(() => {});
-    await this.animate(900, (t) => (cover = 1 - t));
+    // Writing can start while the clouds are still opening.
+    void this.animate(900, (t) => (cover = 1 - t)).catch(() => {});
 
+    const hasDot = letter.strokes.some((s) => s.points.length === 1);
     while (done.length < letter.strokes.length) {
       const drawn = await this.nextStroke((points) => (current = points));
+      if (!hasDot && pathLength(drawn) < TAP_LENGTH) {
+        current = [];
+        continue;
+      }
       const mistake = judgeStroke(letter, done, drawn);
       if (!mistake) {
         done.push(drawn);

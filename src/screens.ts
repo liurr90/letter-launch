@@ -57,13 +57,13 @@ export function showMap() {
      <button class="launch">🚀 Launch!</button>
      <button class="grownups">Grown-ups: press and hold</button>`,
   );
+  const gate = find('.grownups');
+  let timer = 0;
   find('.launch').onclick = () => {
+    clearTimeout(timer);
     wakeSound();
     void fly();
   };
-
-  const gate = find('.grownups');
-  let timer = 0;
   gate.onpointerdown = () => {
     gate.classList.add('holding');
     timer = window.setTimeout(showGrownUps, HOLD_MS);
@@ -193,7 +193,7 @@ function showGrownUps() {
   };
   find('.reset').onclick = () => {
     if (!confirm('Erase all progress? This cannot be undone.')) return;
-    progress = { ...newProgress(), finger: progress.finger, muted: progress.muted };
+    progress = { ...newProgress(), off: progress.off, finger: progress.finger, muted: progress.muted };
     save(progress);
     showGrownUps();
   };

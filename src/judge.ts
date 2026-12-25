@@ -69,11 +69,27 @@ function samePlace(drawn: Point[], model: Point[], offset: number): boolean {
 }
 
 /**
+ * A closed loop like O has no fixed start, so turn it to begin where the child did, up to an eighth
+ * of the way around from the top.
+ */
+function turnLoop(model: Point[], start: Point): Point[] {
+  if (model.length === 1 || dist(model[0], model[model.length - 1]) > 1) return model;
+  const loop = model.slice(0, -1);
+  const reach = Math.round(loop.length / 8);
+  let best = 0;
+  for (let turn = -reach; turn <= reach; turn++) {
+    const i = (turn + loop.length) % loop.length;
+    if (dist(loop[i], start) < dist(loop[best], start)) best = i;
+  }
+  return [...loop.slice(best), ...loop.slice(0, best), loop[best]];
+}
+
+/**
  * Checks one stroke written from memory. `done` holds the strokes already accepted for this letter,
  * whose position tells us where the child is writing.
  */
 export function judgeStroke(letter: Letter, done: Point[][], drawn: Point[]): Mistake | null {
-  const models = letter.strokes.map((s) => s.points);
+  const models = letter.strokes.map(({ points }) => turnLoop(points, { x: drawn[0].x - offsetOf(drawn, points), y: drawn[0].y }));
   const model = models[done.length];
   const offset = (m: Point[]) => (done.length ? mean(done.map((d, i) => offsetOf(d, models[i]))) : offsetOf(drawn, m));
   const matches = (d: Point[], m: Point[]) => sameShape(d, m) && samePlace(d, m, offset(m));
